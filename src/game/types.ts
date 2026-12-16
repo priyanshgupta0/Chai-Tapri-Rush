@@ -62,6 +62,8 @@ export interface GameSnapshot {
   readonly maxLives: number;
   readonly wave: number;
   readonly nextWaveSec: number;
+  readonly rushHourActive: boolean;
+  readonly rushHourRemainingSec: number;
   readonly servedCount: number;
   readonly seatCount: number;
   readonly selectedChaiId: ChaiId | null;

@@ -55,6 +55,8 @@ function createInitialSnapshot(bestScore: number, seatCount: number): GameSnapsh
     maxLives: GameConfig.MAX_LIVES,
     wave: 1,
     nextWaveSec: 30,
+    rushHourActive: false,
+    rushHourRemainingSec: 0,
     servedCount: 0,
     seatCount,
     selectedChaiId: null,
@@ -82,6 +84,7 @@ export function ChaiTapriGame() {
   );
   const [feedbacks, setFeedbacks] = useState<FeedbackEvent[]>([]);
   const [pours, setPours] = useState<PourEvent[]>([]);
+  const [glassSteams, setGlassSteams] = useState<PourEvent[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [gameOverSummary, setGameOverSummary] = useState<GameOverSummary | null>(null);
   const [muted, setMuted] = useState(false);
@@ -154,9 +157,13 @@ export function ChaiTapriGame() {
         },
         onPour: (evt) => {
           setPours((prev) => [...prev, evt]);
+          setGlassSteams((prev) => [...prev, evt]);
           window.setTimeout(() => {
             setPours((prev) => prev.filter((item) => item.id !== evt.id));
           }, GameConfig.POUR_ANIMATION_MS);
+          window.setTimeout(() => {
+            setGlassSteams((prev) => prev.filter((item) => item.id !== evt.id));
+          }, 800);
         },
         onToast: (msg) => {
           setToastMessage(msg);
@@ -301,6 +308,7 @@ export function ChaiTapriGame() {
       setGameOverSummary(null);
       setFeedbacks([]);
       setPours([]);
+      setGlassSteams([]);
       engine.startGame(targetSeats);
       return;
     }
@@ -333,6 +341,7 @@ export function ChaiTapriGame() {
     setGameOverSummary(null);
     setFeedbacks([]);
     setPours([]);
+    setGlassSteams([]);
     engine.startGame(targetSeats);
   };
 
@@ -340,6 +349,7 @@ export function ChaiTapriGame() {
     setGameOverSummary(null);
     setFeedbacks([]);
     setPours([]);
+    setGlassSteams([]);
     engineRef.current?.startGame(detectSeatCount());
   };
 
@@ -421,9 +431,15 @@ export function ChaiTapriGame() {
               </div>
             </div>
 
-            <div className={`stage-toast ${toastMessage ? "visible" : ""}`}>
-              {toastMessage ?? ""}
-            </div>
+            {snapshot.rushHourActive ? (
+              <div className="rush-hour-banner">
+                🔥 RUSH HOUR! 2x Tezi • 2x Points ({snapshot.rushHourRemainingSec}s)
+              </div>
+            ) : (
+              <div className={`stage-toast ${toastMessage ? "visible" : ""}`}>
+                {toastMessage ?? ""}
+              </div>
+            )}
 
             <div className="counter-zone">
               <div
@@ -533,6 +549,7 @@ export function ChaiTapriGame() {
                 const fillPct = isBrewing
                   ? Math.round(kettle.brewProgress * 100)
                   : Math.round((kettle.cups / kettle.maxCups) * 100);
+                const hasServeSteam = glassSteams.some((s) => s.chaiId === kettle.chaiId);
 
                 return (
                   <div key={kettle.chaiId} className="burner-unit">
@@ -547,13 +564,38 @@ export function ChaiTapriGame() {
                     >
                       <span className="hotkey-badge">{CHAI_HOTKEYS[kettle.chaiId]}</span>
 
-                      <div className={`kettle-graphic ${isBrewing ? "boiling" : ""}`}>
-                        {isBrewing && <span className="kettle-steam">♨️</span>}
-                        <div
-                          className="kettle-liquid"
-                          style={{ height: `${fillPct}%` }}
-                        />
-                      </div>
+                      {isBrewing ? (
+                        <div className="stove-kettle-scene" aria-label="Ketli stove pe ubal rahi hai">
+                          <div className="kettle-graphic boiling">
+                            <span className="kettle-steam">♨️</span>
+                            <div
+                              className="kettle-liquid"
+                              style={{ height: `${fillPct}%` }}
+                            />
+                          </div>
+                          <div className="gas-stove-base" aria-hidden="true">
+                            <span className="gas-flame" />
+                            <span className="gas-flame" />
+                            <span className="gas-flame" />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="glass-stage">
+                          {hasServeSteam && (
+                            <div className="glass-steam-burst" aria-hidden="true">
+                              <span className="glass-steam-line" />
+                              <span className="glass-steam-line" />
+                              <span className="glass-steam-line" />
+                            </div>
+                          )}
+                          <div className="chai-glass-unit">
+                            <div
+                              className="chai-glass-fill"
+                              style={{ height: `${fillPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       <span className="chai-btn-label">{kettle.label}</span>
 

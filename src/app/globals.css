@@ -328,6 +328,27 @@ body {
   transform: translateX(-50%) translateY(0);
 }
 
+/* RUSH HOUR! 5-second banner */
+.rush-hour-banner {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #b91c1c, #ea580c, #d97706);
+  border: 2px solid #fde047;
+  color: #ffffff;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 26;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.65), 0 8px 18px rgba(0, 0, 0, 0.45);
+  animation: rushPulse 0.45s infinite alternate ease-in-out;
+}
+
 /* Counter & Dynamic Seats */
 .counter-zone {
   position: relative;
@@ -700,7 +721,7 @@ body {
   border: none;
   border-radius: 12px;
   padding: 8px 4px 9px;
-  min-height: 82px;
+  min-height: 86px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -710,7 +731,7 @@ body {
   font-family: inherit;
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease, opacity 0.15s ease;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .chai-btn[data-chai="kadak"] {
@@ -733,7 +754,9 @@ body {
 }
 
 .chai-btn.brewing {
-  filter: brightness(0.9);
+  background: linear-gradient(180deg, #3b1f12 0%, #24120a 100%) !important;
+  box-shadow: 0 4px 0 #140905 !important;
+  border: 1.5px solid rgba(251, 146, 60, 0.55);
 }
 
 .chai-btn:active {
@@ -741,59 +764,187 @@ body {
 }
 
 .chai-btn.selected {
-  transform: translateY(-3px);
-  outline: 3px solid var(--cream);
-  outline-offset: 1px;
-  filter: brightness(1.08);
+  transform: translateY(-4px) scale(1.03);
+  outline: 3px solid #fef08a;
+  outline-offset: 2px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45), 0 0 18px rgba(253, 224, 71, 0.65);
+  filter: brightness(1.1);
 }
 
 .chai-btn.selected::after {
-  content: "Chuna ✓";
+  content: "CHUNA ✓";
   position: absolute;
-  top: 3px;
+  top: -7px;
   right: 4px;
   font-size: 0.56rem;
   font-weight: 900;
-  background: rgba(0, 0, 0, 0.42);
-  padding: 1px 4px;
+  background: #fde047;
+  color: #231107;
+  padding: 2px 6px;
   border-radius: 99px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 .hotkey-badge {
   display: none;
 }
 
-/* CSS Kettle Graphic with Live Fill Level */
-.kettle-graphic {
+/* CSS Chai Glass with Serve Steam */
+.glass-stage {
   position: relative;
   width: 34px;
+  height: 32px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.chai-glass-unit {
+  position: relative;
+  width: 26px;
   height: 28px;
-  border-radius: 6px 8px 12px 10px;
-  background: rgba(20, 12, 7, 0.35);
-  border: 2px solid rgba(255, 255, 255, 0.88);
+  border-radius: 3px 3px 8px 8px;
+  background: rgba(20, 12, 7, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.9);
   overflow: hidden;
   display: flex;
   align-items: flex-end;
 }
 
+.chai-glass-fill {
+  width: 100%;
+  background: rgba(255, 245, 225, 0.55);
+  border-top: 2px solid rgba(255, 255, 255, 0.85);
+  transition: height 0.22s ease;
+}
+
+.glass-steam-burst {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.glass-steam-line {
+  width: 3px;
+  height: 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.88);
+  animation: serveSteam 0.75s ease-out forwards;
+}
+
+.glass-steam-line:nth-child(2) {
+  height: 15px;
+  animation-delay: 0.08s;
+}
+
+.glass-steam-line:nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+/* Kettle over Live Gas Stove Scene when Preparing Tea */
+.stove-kettle-scene {
+  position: relative;
+  width: 48px;
+  height: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.kettle-graphic {
+  position: relative;
+  width: 32px;
+  height: 22px;
+  border-radius: 6px 8px 10px 8px;
+  background: linear-gradient(135deg, #d97706, #92400e);
+  border: 2px solid #fde68a;
+  overflow: visible;
+  display: flex;
+  align-items: flex-end;
+  z-index: 2;
+}
+
+.kettle-graphic::before {
+  /* Kettle spout */
+  content: "";
+  position: absolute;
+  right: -7px;
+  top: 5px;
+  width: 7px;
+  height: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #fde68a;
+  transform: rotate(-22deg);
+}
+
+.kettle-graphic::after {
+  /* Kettle top handle */
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 5px;
+  right: 5px;
+  height: 6px;
+  border: 2px solid #fde68a;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+}
+
 .kettle-graphic.boiling {
-  animation: kettleBoil 0.25s infinite alternate ease-in-out;
+  animation: kettleBoil 0.24s infinite alternate ease-in-out;
 }
 
 .kettle-liquid {
   width: 100%;
   background: rgba(255, 245, 225, 0.52);
   border-top: 2px solid rgba(255, 255, 255, 0.85);
-  transition: height 0.22s ease;
+  border-radius: 0 0 6px 6px;
+  transition: height 0.2s ease;
 }
 
 .kettle-steam {
   position: absolute;
-  top: 2px;
+  top: -15px;
   left: 50%;
   transform: translateX(-50%);
   font-size: 0.78rem;
-  animation: steamRise 0.8s infinite ease-in-out;
+  animation: steamRise 0.7s infinite ease-in-out;
+}
+
+.gas-stove-base {
+  width: 42px;
+  height: 8px;
+  margin-top: -1px;
+  border-radius: 3px;
+  background: #1f2937;
+  border-top: 2px solid #6b7280;
+  position: relative;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  z-index: 1;
+}
+
+.gas-flame {
+  width: 6px;
+  height: 6px;
+  margin-top: -5px;
+  border-radius: 50% 50% 20% 20%;
+  background: radial-gradient(circle at bottom, #38bdf8 20%, #f97316 70%, #fde047 100%);
+  animation: flameFlicker 0.2s infinite alternate ease-in-out;
+}
+
+.gas-flame:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.gas-flame:nth-child(3) {
+  animation-delay: 0.14s;
 }
 
 .chai-btn-label {
@@ -1421,6 +1572,41 @@ body {
   }
   to {
     transform: translateY(-2px) rotate(1.5deg);
+  }
+}
+
+@keyframes flameFlicker {
+  from {
+    transform: scaleY(0.85);
+    opacity: 0.85;
+  }
+  to {
+    transform: scaleY(1.25);
+    opacity: 1;
+  }
+}
+
+@keyframes serveSteam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scaleY(0.6);
+  }
+  30% {
+    opacity: 0.95;
+    transform: translateY(-4px) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scaleY(1.15);
+  }
+}
+
+@keyframes rushPulse {
+  from {
+    transform: translateX(-50%) scale(1);
+  }
+  to {
+    transform: translateX(-50%) scale(1.05);
   }
 }
 

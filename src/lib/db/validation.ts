@@ -68,8 +68,8 @@ export function validateScorePayload(body: unknown): ValidatedScorePayload {
     throw new ValidationError("Wave level sahi format mein nahi hai.");
   }
 
-  // Each right chai awards +10 points, so score cannot exceed servedCount * 10
-  if (score > servedCount * 10) {
+  // Right chai awards +10 points normally and +20 during Rush Hour
+  if (score > servedCount * 20) {
     throw new ValidationError("Score verification failed.");
   }
 

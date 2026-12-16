@@ -92,18 +92,21 @@ export class WebAudioService implements IAudioService {
   }
 
   playSuccess(): void {
-    this.playTone(587.33, 0.08, "triangle", 0.08, 0);
-    this.playTone(880, 0.14, "triangle", 0.09, 0.07);
+    // Short bright bell ding for a right serve
+    this.playTone(987.77, 0.12, "sine", 0.1, 0);
+    this.playTone(1318.51, 0.16, "sine", 0.08, 0.05);
   }
 
   playWrong(): void {
-    this.playTone(210, 0.12, "sawtooth", 0.06, 0);
-    this.playTone(155, 0.16, "sawtooth", 0.06, 0.1);
+    // Distinct short buzz for a wrong serve
+    this.playTone(150, 0.18, "sawtooth", 0.08, 0);
+    this.playTone(132, 0.18, "square", 0.04, 0.04);
   }
 
   playLifeLost(): void {
-    this.playTone(260, 0.15, "sine", 0.09, 0);
-    this.playTone(140, 0.24, "sine", 0.09, 0.12);
+    // Low descending tone when a customer leaves
+    this.playTone(196, 0.18, "triangle", 0.1, 0);
+    this.playTone(110, 0.28, "sine", 0.1, 0.12);
   }
 
   playWaveUp(): void {

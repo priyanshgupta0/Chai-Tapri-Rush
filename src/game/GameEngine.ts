@@ -50,6 +50,8 @@ export class ChaiTapriEngine {
   private servedCount = 0;
   private elapsedMs = 0;
   private currentWave = 1;
+  private lastRushHourTrigger = 0;
+  private rushHourRemainingMs = 0;
   private spawnTimerMs = 0;
   private selectedChaiId: ChaiId | null = null;
   private lifeLostSerial = 0;
@@ -101,6 +103,8 @@ export class ChaiTapriEngine {
     this.servedCount = 0;
     this.elapsedMs = 0;
     this.currentWave = 1;
+    this.lastRushHourTrigger = 0;
+    this.rushHourRemainingMs = 0;
     this.spawnTimerMs = GameConfig.FIRST_SPAWN_DELAY_MS;
     this.selectedChaiId = null;
 
@@ -193,11 +197,19 @@ export class ChaiTapriEngine {
     });
 
     if (result.correct) {
-      this.score += GameConfig.POINTS_RIGHT;
+      const isRush = this.rushHourRemainingMs > 0;
+      const pointsEarned = isRush
+        ? GameConfig.POINTS_RIGHT * 2
+        : GameConfig.POINTS_RIGHT;
+      this.score += pointsEarned;
       this.servedCount += 1;
       this.audio.playSuccess();
       const line = this.pickRandom(GameConfig.HAPPY_LINES);
-      this.emitFeedback(seatIndex, `+${GameConfig.POINTS_RIGHT} ${line}`, "good");
+      this.emitFeedback(
+        seatIndex,
+        isRush ? `+${pointsEarned} 2x! ${line}` : `+${pointsEarned} ${line}`,
+        "good"
+      );
     } else {
       this.score = Math.max(0, this.score - GameConfig.POINTS_WRONG);
       this.audio.playWrong();
@@ -234,15 +246,38 @@ export class ChaiTapriEngine {
     }
 
     const seatCount = this.counter.getSeatCount();
+
+    const rushCount = Math.floor(this.elapsedMs / GameConfig.RUSH_HOUR_INTERVAL_MS);
+    if (rushCount > this.lastRushHourTrigger) {
+      this.lastRushHourTrigger = rushCount;
+      this.rushHourRemainingMs = GameConfig.RUSH_HOUR_DURATION_MS;
+      const rushInterval = Math.max(
+        350,
+        Math.round(this.difficulty.getSpawnIntervalMs(this.elapsedMs, seatCount) / 2)
+      );
+      this.spawnTimerMs = Math.min(this.spawnTimerMs, rushInterval);
+      this.audio.playWaveUp();
+    } else if (this.rushHourRemainingMs > 0) {
+      this.rushHourRemainingMs = Math.max(0, this.rushHourRemainingMs - dtMs);
+    }
+
+    const activeSpawnInterval =
+      this.rushHourRemainingMs > 0
+        ? Math.max(
+            350,
+            Math.round(this.difficulty.getSpawnIntervalMs(this.elapsedMs, seatCount) / 2)
+          )
+        : this.difficulty.getSpawnIntervalMs(this.elapsedMs, seatCount);
+
     if (this.counter.hasEmptySeat()) {
       this.spawnTimerMs -= dtMs;
       if (this.spawnTimerMs <= 0) {
         const patienceMs = this.difficulty.getPatienceMs(this.elapsedMs);
         this.counter.seatRandomCustomer(patienceMs, this.rng);
-        this.spawnTimerMs = this.difficulty.getSpawnIntervalMs(this.elapsedMs, seatCount);
+        this.spawnTimerMs = activeSpawnInterval;
       }
-    } else if (this.spawnTimerMs < 420) {
-      this.spawnTimerMs = 420;
+    } else if (this.spawnTimerMs < 350) {
+      this.spawnTimerMs = 350;
     }
 
     const events = this.counter.update(dtMs);
@@ -272,6 +307,8 @@ export class ChaiTapriEngine {
       maxLives: GameConfig.MAX_LIVES,
       wave: this.currentWave,
       nextWaveSec: this.difficulty.getTimeToNextWaveSec(this.elapsedMs),
+      rushHourActive: this.rushHourRemainingMs > 0,
+      rushHourRemainingSec: Math.ceil(this.rushHourRemainingMs / 1000),
       servedCount: this.servedCount,
       seatCount: this.counter.getSeatCount(),
       selectedChaiId: this.selectedChaiId,

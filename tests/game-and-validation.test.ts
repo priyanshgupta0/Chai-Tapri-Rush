@@ -59,21 +59,21 @@ test("validateUsername normalizes whitespace and rejects invalid names", () => {
   assert.throws(() => validateUsername("bad!name@"), ValidationError);
 });
 
-test("validateScorePayload enforces score <= servedCount * 10", () => {
+test("validateScorePayload enforces score <= servedCount * 20", () => {
   const valid = validateScorePayload({
     username: "Priyansh",
-    score: 30,
+    score: 60,
     servedCount: 3,
     wave: 2
   });
-  assert.equal(valid.score, 30);
+  assert.equal(valid.score, 60);
   assert.equal(valid.usernameKey, "priyansh");
 
   assert.throws(
     () =>
       validateScorePayload({
         username: "Priyansh",
-        score: 50,
+        score: 70,
         servedCount: 3,
         wave: 1
       }),
@@ -179,6 +179,69 @@ test("ChaiTapriEngine handles multi-seat desktop mode, kettle stock, pour events
   assert.equal(engine.getSnapshot().score, 0);
   assert.equal(engine.getSnapshot().lives, 3);
   assert.equal(engine.getSnapshot().kettles.every((k) => k.cups === 5), true);
+});
+
+test("ChaiTapriEngine activates 5-second Rush Hour every 45s with double points", () => {
+  const storage = new MemoryStorageService();
+  const engine = new ChaiTapriEngine({
+    counter: new Counter(3),
+    kettles: new KettleStation(5, 3000),
+    difficulty: new WaveDifficultyPolicy(GameConfig),
+    audio: new NoopAudioService(),
+    storage,
+    rng: () => 0,
+    callbacks: {
+      onSnapshot: () => {},
+      onFeedback: () => {},
+      onPour: () => {},
+      onToast: () => {},
+      onGameOver: () => {}
+    }
+  });
+
+  engine.startGame(3);
+  // Advance to 45s while keeping customers served so lives don't expire
+  for (let ms = 0; ms < 45000; ms += 100) {
+    engine.update(100);
+    const snap = engine.getSnapshot();
+    const occupied = snap.seats.findIndex((s) => s && s.state === "waiting");
+    if (occupied !== -1 && snap.seats[occupied]) {
+      const orderId = snap.seats[occupied]!.orderType.id;
+      const kettle = snap.kettles.find((k) => k.chaiId === orderId);
+      if (kettle && kettle.cups === 0 && kettle.status === "ready") {
+        engine.brewChai(orderId);
+      } else if (kettle && kettle.cups > 0) {
+        engine.selectChai(orderId);
+        engine.tapSeat(occupied);
+      }
+    }
+  }
+
+  assert.equal(engine.getSnapshot().rushHourActive, true);
+  const scoreBeforeRushServe = engine.getSnapshot().score;
+  // Wait briefly for a customer during Rush Hour
+  for (let i = 0; i < 15; i += 1) {
+    engine.update(100);
+    const snap = engine.getSnapshot();
+    const idx = snap.seats.findIndex((s) => s && s.state === "waiting");
+    if (idx !== -1 && snap.seats[idx]) {
+      const orderId = snap.seats[idx]!.orderType.id;
+      if (snap.kettles.find((k) => k.chaiId === orderId)?.cups === 0) {
+        engine.brewChai(orderId);
+        continue;
+      }
+      engine.selectChai(orderId);
+      engine.tapSeat(idx);
+      assert.equal(engine.getSnapshot().score - scoreBeforeRushServe, 20);
+      break;
+    }
+  }
+
+  // Advance 5.5s past Rush Hour -> deactivates cleanly
+  for (let i = 0; i < 55; i += 1) {
+    engine.update(100);
+  }
+  assert.equal(engine.getSnapshot().rushHourActive, false);
 });
 
 test("PostgresLeaderboardRepository issues parameterized queries cleanly", async () => {
