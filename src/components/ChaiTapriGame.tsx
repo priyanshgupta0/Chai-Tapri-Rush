@@ -324,8 +324,8 @@ export function ChaiTapriGame() {
     const res = await client.registerPlayer(cleaned);
     setIsRegistering(false);
 
-    if (!res.ok && res.dbConfigured !== false && !res.error?.includes("Network")) {
-      setUsernameError(res.error ?? "Naam save nahi ho paaya, dobara try karo.");
+    if (!res.ok && res.status === 400) {
+      setUsernameError(res.error ?? "Naam sahi nahi hai, dobara try karo.");
       return;
     }
 
@@ -334,7 +334,9 @@ export function ChaiTapriGame() {
     setUsernameInput(cleaned);
     setEditingUsername(false);
 
-    if (res.profile && res.profile.bestScore > 0) {
+    if (!res.ok && res.error) {
+      setLbError(res.error);
+    } else if (res.profile && res.profile.bestScore > 0) {
       engine.syncBestScore(res.profile.bestScore);
     }
 

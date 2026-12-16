@@ -1,4 +1,6 @@
 import { MongoClient, type Collection, type Db } from "mongodb";
+import { DatabaseNotConfiguredError } from "./connection";
+import { readSanitizedEnv } from "./env";
 import type {
   ILeaderboardRepository,
   LeaderboardEntry,
@@ -24,23 +26,25 @@ declare global {
 }
 
 function getMongoUri(): string | null {
-  return process.env.MONGODB_URI || process.env.MONGO_URL || null;
+  return readSanitizedEnv("MONGODB_URI", "MONGO_URL");
 }
 
 function getMongoDbName(): string {
-  return process.env.MONGODB_DB || "chai_tapri_rush";
+  return readSanitizedEnv("MONGODB_DB") || "chai_tapri_rush";
 }
 
-async function getMongoCollection(): Promise<Collection<PlayerDocument>> {
+export async function getMongoDb(): Promise<Db> {
   const uri = getMongoUri();
   if (!uri) {
-    throw new Error("MONGODB_URI is not configured.");
+    throw new DatabaseNotConfiguredError();
   }
 
   if (!globalThis.__chaiTapriMongoClientPromise) {
     const client = new MongoClient(uri, {
       maxPoolSize: 5,
-      serverSelectionTimeoutMS: 5000
+      family: 4,
+      connectTimeoutMS: 8000,
+      serverSelectionTimeoutMS: 8000
     });
     globalThis.__chaiTapriMongoClientPromise = client.connect().catch((err) => {
       globalThis.__chaiTapriMongoClientPromise = undefined;
@@ -49,7 +53,11 @@ async function getMongoCollection(): Promise<Collection<PlayerDocument>> {
   }
 
   const client = await globalThis.__chaiTapriMongoClientPromise;
-  const db: Db = client.db(getMongoDbName());
+  return client.db(getMongoDbName());
+}
+
+async function getMongoCollection(): Promise<Collection<PlayerDocument>> {
+  const db = await getMongoDb();
   const collection = db.collection<PlayerDocument>("tapri_players");
 
   if (!globalThis.__chaiTapriMongoIndexPromise) {

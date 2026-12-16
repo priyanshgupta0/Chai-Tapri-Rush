@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { readSanitizedEnv } from "./env";
 
 declare global {
   var __chaiTapriPgPool: Pool | undefined;
@@ -7,18 +8,13 @@ declare global {
 
 export class DatabaseNotConfiguredError extends Error {
   constructor() {
-    super("Postgres connection string (POSTGRES_URL or DATABASE_URL) is not configured.");
+    super("Database connection string (MONGODB_URI or POSTGRES_URL) is not configured.");
     this.name = "DatabaseNotConfiguredError";
   }
 }
 
 function getConnectionString(): string | null {
-  return (
-    process.env.POSTGRES_URL ||
-    process.env.POSTGRES_PRISMA_URL ||
-    process.env.DATABASE_URL ||
-    null
-  );
+  return readSanitizedEnv("POSTGRES_URL", "POSTGRES_PRISMA_URL", "DATABASE_URL");
 }
 
 function shouldUseSsl(connectionString: string): boolean {

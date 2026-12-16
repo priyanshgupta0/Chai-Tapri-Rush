@@ -2,6 +2,7 @@ import type { LeaderboardSnapshot, PlayerProfile } from "@/lib/db/LeaderboardRep
 
 export interface ApiRegisterResult {
   ok: boolean;
+  status?: number;
   profile?: PlayerProfile;
   error?: string;
   dbConfigured?: boolean;
@@ -45,6 +46,7 @@ export class HttpLeaderboardClient implements ILeaderboardClient {
       };
       return {
         ok: Boolean(res.ok && data.ok),
+        status: res.status,
         profile: data.profile,
         error: data.error,
         dbConfigured: data.dbConfigured
