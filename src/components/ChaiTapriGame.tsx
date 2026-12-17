@@ -78,6 +78,8 @@ export function ChaiTapriGame() {
   const audioRef = useRef<WebAudioService | null>(null);
   const leaderboardClientRef = useRef<HttpLeaderboardClient | null>(null);
   const engineRef = useRef<ChaiTapriEngine | null>(null);
+  // Server-issued game session for the current run; the score submit must reference it
+  const sessionPromiseRef = useRef<Promise<string | null> | null>(null);
 
   const [snapshot, setSnapshot] = useState<GameSnapshot>(() =>
     createInitialSnapshot(0, GameConfig.MOBILE_SEAT_COUNT)
@@ -177,15 +179,22 @@ export function ChaiTapriGame() {
         onGameOver: (summary) => {
           setGameOverSummary(summary);
           const activeUser = storage.getUsername().trim();
-          if (activeUser) {
+          const sessionPromise = sessionPromiseRef.current;
+          sessionPromiseRef.current = null;
+          if (activeUser && sessionPromise) {
             setLbLoading(true);
-            void client
-              .submitScore({
-                username: activeUser,
-                score: summary.score,
-                servedCount: summary.servedCount,
-                wave: summary.wave
-              })
+            void sessionPromise
+              .then((sessionId) =>
+                sessionId
+                  ? client.submitScore({
+                      username: activeUser,
+                      score: summary.score,
+                      servedCount: summary.servedCount,
+                      wave: summary.wave,
+                      sessionId
+                    })
+                  : { ok: false, error: "Score sync nahi ho paaya." }
+              )
               .then((res) => {
                 setLbLoading(false);
                 if (res.ok && res.leaderboard) {
@@ -309,6 +318,7 @@ export function ChaiTapriGame() {
       setFeedbacks([]);
       setPours([]);
       setGlassSteams([]);
+      beginServerSession();
       engine.startGame(targetSeats);
       return;
     }
@@ -344,7 +354,14 @@ export function ChaiTapriGame() {
     setFeedbacks([]);
     setPours([]);
     setGlassSteams([]);
+    beginServerSession();
     engine.startGame(targetSeats);
+  };
+
+  const beginServerSession = () => {
+    const username = storageRef.current?.getUsername().trim();
+    const client = leaderboardClientRef.current;
+    sessionPromiseRef.current = username && client ? client.startSession(username) : null;
   };
 
   const handleReplay = () => {
@@ -352,6 +369,7 @@ export function ChaiTapriGame() {
     setFeedbacks([]);
     setPours([]);
     setGlassSteams([]);
+    beginServerSession();
     engineRef.current?.startGame(detectSeatCount());
   };
 
