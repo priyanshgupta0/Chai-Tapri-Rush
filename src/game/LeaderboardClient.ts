@@ -19,11 +19,13 @@ export interface ApiLeaderboardResult {
 export interface ILeaderboardClient {
   registerPlayer(username: string): Promise<ApiRegisterResult>;
   fetchLeaderboard(username?: string): Promise<ApiLeaderboardResult>;
+  startSession(username: string): Promise<string | null>;
   submitScore(payload: {
     username: string;
     score: number;
     servedCount: number;
     wave: number;
+    sessionId: string;
   }): Promise<ApiLeaderboardResult>;
 }
 
@@ -97,11 +99,26 @@ export class HttpLeaderboardClient implements ILeaderboardClient {
     }
   }
 
+  async startSession(username: string): Promise<string | null> {
+    try {
+      const res = await fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username })
+      });
+      const data = (await res.json()) as { ok?: boolean; sessionId?: string };
+      return res.ok && data.ok && data.sessionId ? data.sessionId : null;
+    } catch {
+      return null;
+    }
+  }
+
   async submitScore(payload: {
     username: string;
     score: number;
     servedCount: number;
     wave: number;
+    sessionId: string;
   }): Promise<ApiLeaderboardResult> {
     try {
       const res = await fetch("/api/leaderboard", {

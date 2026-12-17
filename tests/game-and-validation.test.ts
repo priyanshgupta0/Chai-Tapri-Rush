@@ -11,6 +11,7 @@ import { PostgresLeaderboardRepository } from "../src/lib/db/LeaderboardReposito
 import { MongoLeaderboardRepository } from "../src/lib/db/MongoLeaderboardRepository";
 import {
   ValidationError,
+  checkScorePlausibility,
   validateScorePayload,
   validateUsername
 } from "../src/lib/db/validation";
@@ -59,15 +60,19 @@ test("validateUsername normalizes whitespace and rejects invalid names", () => {
   assert.throws(() => validateUsername("bad!name@"), ValidationError);
 });
 
+const SESSION_ID = "0123456789abcdef0123456789abcdef";
+
 test("validateScorePayload enforces score <= servedCount * 20", () => {
   const valid = validateScorePayload({
     username: "Priyansh",
     score: 60,
     servedCount: 3,
-    wave: 2
+    wave: 2,
+    sessionId: SESSION_ID
   });
   assert.equal(valid.score, 60);
   assert.equal(valid.usernameKey, "priyansh");
+  assert.equal(valid.sessionId, SESSION_ID);
 
   assert.throws(
     () =>
@@ -75,8 +80,55 @@ test("validateScorePayload enforces score <= servedCount * 20", () => {
         username: "Priyansh",
         score: 70,
         servedCount: 3,
-        wave: 1
+        wave: 1,
+        sessionId: SESSION_ID
       }),
+    ValidationError
+  );
+});
+
+test("validateScorePayload rejects bad types, absurd values, bad names and missing session", () => {
+  const base = { username: "Priyansh", score: 60, servedCount: 3, wave: 1, sessionId: SESSION_ID };
+  const bad: unknown[] = [
+    null,
+    "score=60",
+    { ...base, score: "60" },
+    { ...base, score: 60.5 },
+    { ...base, score: -10 },
+    { ...base, score: 99999, servedCount: 2999 },
+    { ...base, servedCount: 1e9 },
+    { ...base, wave: 0 },
+    { ...base, wave: 500 },
+    { ...base, username: "<script>alert(1)</script>" },
+    { ...base, username: "https://spam.example" },
+    { ...base, username: "a".repeat(21) },
+    { ...base, sessionId: undefined },
+    { ...base, sessionId: "not-a-session" },
+    { ...base, sessionId: { $ne: null } }
+  ];
+  for (const body of bad) {
+    assert.throws(() => validateScorePayload(body), ValidationError, JSON.stringify(body));
+  }
+});
+
+test("checkScorePlausibility ties score, serves and wave to session duration", () => {
+  // A strong real run: 3 minutes, wave 7, 150 serves, 1700 points
+  checkScorePlausibility({ score: 1700, servedCount: 150, wave: 7 }, 180_000);
+  // Instant game over is fine
+  checkScorePlausibility({ score: 0, servedCount: 0, wave: 1 }, 0);
+  // Short game where the session request was slow (cold start)
+  checkScorePlausibility({ score: 100, servedCount: 10, wave: 1 }, 2_000);
+
+  assert.throws(
+    () => checkScorePlausibility({ score: 5000, servedCount: 300, wave: 1 }, 10_000),
+    ValidationError
+  );
+  assert.throws(
+    () => checkScorePlausibility({ score: 100, servedCount: 10, wave: 5 }, 30_000),
+    ValidationError
+  );
+  assert.throws(
+    () => checkScorePlausibility({ score: 200, servedCount: 200, wave: 1 }, 20_000),
     ValidationError
   );
 });
@@ -334,7 +386,8 @@ test("MongoLeaderboardRepository registers players and computes leaderboard", as
     usernameKey: "mohan",
     score: 50,
     servedCount: 5,
-    wave: 2
+    wave: 2,
+    sessionId: SESSION_ID
   });
   assert.equal(updated.bestScore, 50);
 

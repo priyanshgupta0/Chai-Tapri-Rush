@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/db/httpError";
+import { consumeGameSession, enforceRateLimit, getClientIp } from "@/lib/db/gameGuard";
 import { getLeaderboardRepository } from "@/lib/db/repositoryFactory";
-import { validateScorePayload, validateUsername } from "@/lib/db/validation";
+import {
+  ValidationError,
+  checkScorePlausibility,
+  validateScorePayload,
+  validateUsername
+} from "@/lib/db/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,8 +45,16 @@ export async function GET(request: Request): Promise<NextResponse> {
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const repository = getLeaderboardRepository();
+    await enforceRateLimit("score", getClientIp(request), 10);
     const body: unknown = await request.json();
     const validated = validateScorePayload(body);
+
+    const startedAt = await consumeGameSession(validated.sessionId, validated.usernameKey);
+    if (!startedAt) {
+      throw new ValidationError("Game session invalid ya expire ho gaya.");
+    }
+    checkScorePlausibility(validated, Date.now() - startedAt.getTime());
+
     const profile = await repository.recordGameResult(validated);
     const leaderboard = await repository.getLeaderboard(10, validated.usernameKey);
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DatabaseNotConfiguredError } from "./connection";
-import { ValidationError } from "./validation";
+import { RateLimitError, ValidationError } from "./validation";
 
 function classifyDatabaseError(error: unknown): {
   code: string;
@@ -50,6 +50,20 @@ export function handleApiError(error: unknown): NextResponse {
   if (error instanceof ValidationError) {
     return NextResponse.json(
       { ok: false, code: "VALIDATION_ERROR", error: error.message },
+      { status: 400 }
+    );
+  }
+
+  if (error instanceof RateLimitError) {
+    return NextResponse.json(
+      { ok: false, code: "RATE_LIMITED", error: error.message },
+      { status: 429, headers: { "Retry-After": "60" } }
+    );
+  }
+
+  if (error instanceof SyntaxError) {
+    return NextResponse.json(
+      { ok: false, code: "VALIDATION_ERROR", error: "Invalid request body." },
       { status: 400 }
     );
   }
